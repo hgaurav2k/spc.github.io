@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Bringing simulation's privileged-critic paradigm to the real world with offline VLMs unlocks RL on long-horizon, contact-rich manipulation tasks</title>
+  <meta name="description" content="RL with Semi-Privileged Critics">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bringing simulation's privileged-critic paradigm to the real world with offline VLMs unlocks RL on long-horizon, contact-rich manipulation tasks">
+  <meta property="og:description" content="RL with Semi-Privileged Critics">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Bringing simulation's privileged-critic paradigm to the real world with offline VLMs unlocks RL on long-horizon, contact-rich manipulation tasks">
+  <meta name="twitter:description" content="RL with Semi-Privileged Critics">
+  <meta name="keywords" content="Semi-Privileged Critics, Real-World RL, Reinforcement Learning, Robotics, Manipulation, Vision-Language Models">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libertinus+Serif:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap">
+  <link rel="stylesheet" href="./static/css/index.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to the paper</a>
+<nav class="section-nav" id="section-nav" aria-label="On this page">
+  <a href="#abstract">Abstract</a>
+  <a href="#results">Results</a>
+  <a href="#critics">Method</a>
+  <a href="#analysis">Understanding SPC</a>
+  <a href="#learned-behavior">Emergent Behaviors</a>
+  <a href="#flow-native">Flow-native RL</a>
+  <a href="#training-timelapse">Training timelapse</a>
+  <a href="#references">References</a>
+</nav>
+<main class="page-wrapper" id="main">
+
+  <!-- Hero: Main Title & Authors -->
+  <header class="hero-section">
+    <h1 class="publication-title">RL with <span>Semi-Privileged Critics</span></h1>
+    <div class="publication-authors">
+      <span class="author-pair">
+        <span class="author-block">
+          <a target="_blank" rel="noopener noreferrer" href="https://himanshusingh.ai/">Himanshu Gaurav Singh</a><sup>1,2*</sup>
+        </span>
+        <span class="author-block">
+          <a target="_blank" rel="noopener noreferrer" href="https://www.fazalmittu.com/">Fazal Mittu</a><sup>1*</sup>
+        </span>
+      </span>
+      <span class="author-pair">
+        <span class="author-block">
+          <a target="_blank" rel="noopener noreferrer" href="https://people.eecs.berkeley.edu/~pabbeel/">Pieter Abbeel</a><sup>1,2</sup>
+        </span>
+        <span class="author-block">
+          <a target="_blank" rel="noopener noreferrer" href="https://people.eecs.berkeley.edu/~malik/">Jitendra Malik</a><sup>1,2&dagger;</sup>
+        </span>
+      </span>
+      <span class="author-pair">
+        <span class="author-block">
+          <a target="_blank" rel="noopener noreferrer" href="https://people.eecs.berkeley.edu/~kanazawa/">Angjoo Kanazawa</a><sup>1,2&dagger;</sup>
+        </span>
+        <span class="author-block">
+          <a target="_blank" rel="noopener noreferrer" href="https://abhishekunique.github.io/">Abhishek Gupta</a><sup>2,3&dagger;</sup>
+        </span>
+      </span>
+    </div>
+    <div class="publication-affiliations">
+      <span class="affiliation-block"><sup>1</sup>University of California, Berkeley</span>
+      <span class="affiliation-block"><sup>2</sup>Amazon, FAR</span>
+      <span class="affiliation-block"><sup>3</sup>University of Washington</span>
+    </div>
+    <div class="publication-notes">
+      <span><sup>*</sup>Core contributors.</span>
+      <span><sup>&dagger;</sup>Equal co-advising.</span>
+    </div>
+    <a class="paper-link" href="./spc.pdf" target="_blank" rel="noopener" aria-label="Read the paper (PDF)">
+      <svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5h6l4 4v11H3zM9 1.5v4h4M5.5 9h5M5.5 12h4"/></svg>
+      Read the paper
+    </a>
+  </header>
+
+  <!-- Overview video -->
+  <figure class="hero-video-section" id="overview-video">
+    <div class="video-frame media-player">
+      <div class="player-picture">
+        <video id="main-teaser-video" controls playsinline preload="none" width="1920" height="1080" aria-label="Semi-Privileged Critics demo"></video>
+        <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/spc-demo.mp4" aria-label="Play Semi-Privileged Critics demo">
+          <img src="./static/images/posters/spc-demo.jpg" alt="">
+        </a>
+      </div>
+    </div>
+    <figcaption><strong>Overview:</strong> Bringing simulation's privileged-critic paradigm to the real world with VLMs unlocks RL on long-horizon, contact-rich manipulation tasks.</figcaption>
+  </figure>
+
+  <!-- Abstract -->
+  <section class="content-section" id="abstract" aria-labelledby="abstract-heading">
+    <h2 class="section-title" id="abstract-heading">Abstract</h2>
+    <p class="body-copy">We introduce RL with Semi-Privileged Critics (<em>SPC</em>), which uses a frontier Vision-Language Model not only to assign intermediate rewards, but also to supply asymmetric state conditioning for critic learning in real-world off-policy reinforcement learning. <em>SPC</em> proposes to use frontier VLMs to extract two signals for the critic: (i)&nbsp;binary intermediate rewards upon verified subtask completions, and (ii)&nbsp;text-based high-level state attributes relevant to task-progress that are appended exclusively to the critic input. Intermediate rewards simplify credit assignment by shortening the horizons over which TD learning must bootstrap, while the state attributes simplify value estimation by supplying features that the critic would, otherwise, have to learn in latent space by predicting TD targets from raw observations. We find that this <em>semi-privileged</em> information substantially improves real-world RL. Across a suite of long-horizon, contact-rich manipulation tasks: including loading dishes into a dishrack, extracting credit cards from thin card holders, installing phones into protective cases, cleaning up a table, and unscrewing bottle caps, <em>SPC</em> improves success rates and increases execution throughput by 2.64x on average.</p>
+  </section>
+
+  <!-- Real-world comparisons -->
+  <section class="content-section" id="results" aria-labelledby="world-heading">
+    <h2 class="section-title" id="world-heading">Results</h2>
+    <p class="body-copy">SPC enables RL in the real world for contact-rich, long-horizon tasks. Here is a comparison of base policy and after RL with SPC.</p>
+
+    <!-- Hardware evaluation gallery -->
+    <figure class="gallery-figure">
+    <div class="comparison-policies"><span>Base policy</span><span>RL with SPC</span></div>
+    <div class="gallery-shell" id="hardware-evaluations" role="region" aria-roledescription="carousel" aria-label="Hardware evaluations">
+      <button type="button" class="gallery-nav gallery-nav-prev" id="gallery-prev" aria-label="Previous recording" aria-controls="task-gallery">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+
+      <div class="task-gallery" id="task-gallery" tabindex="0" role="group" aria-label="Hardware evaluation recordings">
+
+        <!-- Install a phone into a protective case -->
+        <article class="media-player task-slide is-active is-overlay-titled" id="task-phone-case" data-throughput="0.40 → 0.93" data-gain="2.33×" data-success="37.5% → 63.6%">
+          <h3 class="task-slide-title">Install a phone into a protective case</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Install a phone into a protective case comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/phone-main-only.mp4" aria-label="Play Install a phone into a protective case comparison"><img src="./static/images/posters/phone-main-only.jpg" alt=""></a>
+          </div>
+        </article>
+
+        <!-- Take a credit card out of a card holder -->
+        <article class="media-player task-slide is-overlay-titled" id="task-wallet" data-throughput="1.02 → 2.99" data-gain="2.91×" data-success="70% → 100%">
+          <h3 class="task-slide-title">Take a credit card out of a card holder</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Take a credit card out of a card holder comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/card-main-only.mp4" aria-label="Play Take a credit card out of a card holder comparison"><img src="./static/images/posters/card-main-only.jpg" alt=""></a>
+          </div>
+        </article>
+
+        <!-- Load dishes into a dishrack -->
+        <article class="media-player task-slide is-overlay-titled" id="task-load-dishes" data-throughput="0.89 → 1.66" data-gain="1.86×" data-success="66.7% → 93.8%">
+          <h3 class="task-slide-title">Load dishes into a dishrack</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Load dishes into a dishrack comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/dish-main-only.mp4" aria-label="Play Load dishes into a dishrack comparison"><img src="./static/images/posters/dish-main-only.jpg" alt=""></a>
+          </div>
+        </article>
+
+        <!-- Unscrew a bottle cap -->
+        <article class="media-player task-slide is-overlay-titled" id="task-bottle-cap" data-throughput="0.21 → 0.97" data-gain="4.54×" data-success="30% → 80%">
+          <h3 class="task-slide-title">Unscrew a bottle cap</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Unscrew a bottle cap comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/cap-main-only.mp4?v=neutral2" aria-label="Play Unscrew a bottle cap comparison"><img src="./static/images/posters/cap-main-only.jpg?v=neutral2" alt=""></a>
+          </div>
+        </article>
+
+        <!-- Clean up empty bottles from a table into a bin -->
+        <article class="media-player task-slide is-overlay-titled" id="task-clean-bottles" data-throughput="0.67 → 2.00" data-gain="3.00×" data-success="60% → 100%">
+          <h3 class="task-slide-title">Clean up empty bottles from a table into a bin</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Clean up empty bottles from a table into a bin comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/bottles-main-only.mp4" aria-label="Play Clean up empty bottles from a table into a bin comparison"><img src="./static/images/posters/bottles-main-only.jpg" alt=""></a>
+          </div>
+        </article>
+
+        <!-- Place snacks into a paper bag -->
+        <article class="media-player task-slide is-overlay-titled" id="task-snacks-bag" data-throughput="1.40 → 2.19" data-gain="1.56×" data-success="100% → 100%">
+          <h3 class="task-slide-title">Place snacks into a paper bag</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Place snacks into a paper bag comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/snacks-main-only.mp4" aria-label="Play Place snacks into a paper bag comparison"><img src="./static/images/posters/snacks-main-only.jpg" alt=""></a>
+          </div>
+        </article>
+
+        <article class="media-player task-slide is-overlay-titled" id="task-wallet-flip" data-throughput="0.17 → 0.38" data-gain="2.25×" data-success="40% → 70%">
+          <h3 class="task-slide-title">Take multiple credit cards out of a card holder</h3>
+          <div class="task-video-slot player-picture">
+            <video class="task-video" data-fast-playback controls playsinline muted preload="none" aria-label="Take multiple credit cards out of a card holder comparison"></video>
+            <a class="gallery-start" href="https://spc-real-world-rl.vercel.app/static/videos/comparisons/wallet-flip-main-only.mp4" aria-label="Play Take multiple credit cards out of a card holder comparison"><img src="./static/images/posters/wallet-flip-main-only.jpg" alt=""></a>
+          </div>
+        </article>
+
+      </div>
+
+      <button type="button" class="gallery-nav gallery-nav-next" id="gallery-next" aria-label="Next recording" aria-controls="task-gallery">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+    <div class="gallery-playback" id="gallery-playback" hidden>
+      <select id="gallery-speed" class="player-speed" aria-label="Comparison playback speed" title="Playback speed">
+        <option value="0.5">0.5×</option>
+        <option value="0.75">0.75×</option>
+        <option value="1">1×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+        <option value="3">3×</option>
+        <option value="4" selected>4×</option>
+        <option value="8">8×</option>
+      </select>
+      <label><input type="checkbox" id="gallery-advance" checked> Auto-advance</label>
+    </div>
+    <div class="gallery-task-nav" id="gallery-task-nav" role="tablist" aria-label="Select evaluation task"></div>
+    </figure>
+
+  </section>
+
+  <section class="content-section" id="critics" aria-labelledby="critic-heading">
+    <h2 class="section-title" id="critic-heading">Method</h2>
+    <figure class="paper-figure" id="how-to-best-use-semi-privilege">
+      <picture class="method-diagram">
+        <source media="(max-width: 49rem)" srcset="./static/images/figures/method-mobile.png" width="1450" height="2944">
+        <img src="./static/images/figures/method.png" width="2500" height="951" loading="lazy" alt="Four observations from a phone installation, with a state label and a reward beneath each. The critic trains on these annotations and guides the policy.">
+      </picture>
+      <figcaption><strong>How SPC trains the critic.</strong> A VLM labels each observation with a milestone reward <em>r<sub>t</sub></em> and a state attribute <em>l<sub>t</sub></em>. The reward enters the critic’s target, and the attribute conditions its value estimate.</figcaption>
+    </figure>
+    <div id="what-is-semi-privilege">
+      <p class="body-copy">Off-policy reinforcement learning in the real world promises sample-efficient, autonomous improvement of robot policies. However, it is notoriously brittle due to the deadly triad of function approximation, bootstrapping, and off-policy updates (<a class="cite-link" href="#ref-sutton1998">Sutton and Barto, 1998</a>; <a class="cite-link" href="#ref-vanhasselt2018">van Hasselt et al., 2018</a>).</p>
+      <p class="body-copy">Note that these off-policy algorithms have been shown to be useful for robot learning in simulation environments (<a class="cite-link" href="#ref-seo2025">Seo et al., 2025</a>; <a class="cite-link" href="#ref-kim2026">Kim et al., 2026</a>). Beyond the availability of cheap interaction data, simulation offers two structural advantages, derived from the availability of the ground-truth state, that directly mitigate the deadly triad: (a)&nbsp;intermediate rewards that anchor TD targets and shorten the effective credit-assignment horizon, and (b)&nbsp;asymmetric critics conditioned on privileged state (<a class="cite-link" href="#ref-pinto2018">Pinto et al., 2018</a>) that simplify value-function approximation.</p>
+      <p class="body-copy">Our key insight is that a frontier Vision-Language Model (VLM) operating over robot rollouts can supply such information to the learning process as <em>semi-privileged</em> supervision. Alongside intermediate rewards, the VLM supplies text-based high-level state attributes that the critic would otherwise have to infer from pixels by minimizing TD error.</p>
+    </div>
+  </section>
+
+  <section class="content-section" id="analysis" aria-labelledby="analysis-heading">
+    <h2 class="section-title" id="analysis-heading">Understanding SPC</h2>
+    <p class="body-copy">How does semi-privileged information change the learnt critic? Conditioning the critic on VLM-extracted state attributes (<em>l<sub>t</sub></em>) simplifies value estimation and reduces noise in TD bootstrapping, enabling the critic to track physical task progress more faithfully.</p>
+
+    <div class="analysis-subsection">
+      <figure class="paper-figure">
+        <picture class="paired-plot">
+          <source media="(max-width: 55rem)" srcset="./static/images/figures/critic-analysis-mobile.png" width="1450" height="2488">
+          <img src="./static/images/figures/critic-analysis.png" width="2985" height="1194" loading="lazy" alt="Five frames each from bottle unscrewing and phone installation, with state labels above the corresponding critic values on a logarithmic scale.">
+        </picture>
+        <div class="plot-legend">
+          <span><i class="swatch-line with-attributes" aria-hidden="true"></i>RL with state attributes (SPC)</span>
+          <span><i class="swatch-line without-attributes" aria-hidden="true"></i>RL without state attributes</span>
+        </div>
+        <figcaption><strong>Critic values during manipulation.</strong> Both critics score the same recorded observations and actions. The mean target Q-value with SPC falls after a cap-down grasp and rises as the phone rests in the case.</figcaption>
+      </figure>
+      <p class="body-copy">For example, on the task <em>Unscrew a bottle cap</em>, <em>SPC</em>'s predicted expected return drops when the robot grasps the bottle in the wrong orientation—reflecting that success is pushed further into the future since the bottle must be regrasped. Similarly, on <em>Install a phone into a protective case</em>, the conditioned critic's Q-values accurately track intermediate progress as the robot pushes the phone into alignment with the case.</p>
+    </div>
+
+  </section>
+
+  <section class="content-section" id="learned-behavior" aria-labelledby="behavior-heading">
+    <h2 class="section-title" id="behavior-heading">Emergent Behaviors</h2>
+    <p class="body-copy">We analyze how reinforcement learning changes the policy's behavior. We find that certain strategies which reduce time to success and decrease the probability of failure occur more frequently after RL. For example, for the <em>Take a credit card out of a card holder</em> task, the base policy sometimes passes the card from one arm to the other on the way to the bin. This extra step takes time and creates a chance to drop the card. After RL, the arm that takes the card out of the holder usually carries it straight to the bin. Similarly, for the <em>Load dishes into a dishrack</em> task, we find that the policy becomes much more decisive and spends much less time hovering over the dishrack's slots after RL.</p>
+
+    <article class="paper-figure film-figure behavior-study" aria-labelledby="wallet-behavior">
+      <header class="behavior-header">
+        <h3 id="wallet-behavior" class="task-slide-title">Take a credit card out of a card holder</h3>
+        <button type="button" class="gallery-task-btn" data-pair-play hidden>Play both</button>
+      </header>
+      <div class="behavior-pair">
+        <figure>
+          <div class="media-player" data-research-player="silent">
+            <div class="player-picture">
+              <video controls playsinline muted preload="metadata" width="1920" height="1080" aria-label="Base policy passing the card from one arm to the other" src="https://spc-real-world-rl.vercel.app/static/videos/learned-behavior/wallet-base.mp4?v=teaser-take" poster="./static/images/posters/behavior-wallet-base.jpg?v=teaser-take"></video>
+            </div>
+          </div>
+        </figure>
+        <figure>
+          <div class="media-player" data-research-player="silent">
+            <div class="player-picture">
+              <video controls playsinline muted preload="metadata" width="1920" height="1080" aria-label="Trained policy carrying the card directly from the holder to the bin" src="https://spc-real-world-rl.vercel.app/static/videos/learned-behavior/wallet-rl.mp4?v=teaser-take" poster="./static/images/posters/behavior-wallet-rl.jpg?v=teaser-take"></video>
+            </div>
+          </div>
+        </figure>
+      </div>
+    </article>
+
+    <article class="paper-figure film-figure behavior-study" aria-labelledby="dish-behavior">
+      <header class="behavior-header">
+        <h3 id="dish-behavior" class="task-slide-title">Load dishes into a dishrack</h3>
+        <button type="button" class="gallery-task-btn" data-pair-play hidden>Play both</button>
+      </header>
+      <div class="behavior-pair">
+        <figure>
+          <div class="media-player" data-research-player="silent">
+            <div class="player-picture">
+              <video controls playsinline muted preload="metadata" width="1920" height="1080" aria-label="Base policy repeatedly adjusting a plate over the rack, with a synchronized right-gripper camera inset" src="https://spc-real-world-rl.vercel.app/static/videos/learned-behavior/dish-base-gripper.mp4" poster="./static/images/posters/behavior-dish-base.jpg"></video>
+            </div>
+          </div>
+          <figcaption><strong>Base policy.</strong> Median time over the rack was about 25 s.</figcaption>
+        </figure>
+        <figure>
+          <div class="media-player" data-research-player="silent">
+            <div class="player-picture">
+              <video controls playsinline muted preload="metadata" width="1920" height="1080" aria-label="Trained policy slotting and releasing a plate, with a synchronized right-gripper camera inset" src="https://spc-real-world-rl.vercel.app/static/videos/learned-behavior/dish-rl-gripper.mp4" poster="./static/images/posters/behavior-dish-rl.jpg"></video>
+            </div>
+          </div>
+          <figcaption><strong>After RL.</strong> Median time over the rack was about 7 s.</figcaption>
+        </figure>
+      </div>
+    </article>
+
+    <section class="motion-finding" id="motion-efficiency" aria-labelledby="motion-heading">
+      <h3 class="subsection-title" id="motion-heading">Faster motion, shorter paths</h3>
+      <p class="body-copy">We find that RL with SPC not only increases joint velocity but also reduces the average distance the end effector travels during successful episodes. This suggests that RL does more than make the robot faster: it also reinforces more efficient strategies.</p>
+      <figure class="paper-figure">
+        <div class="plot-legend">
+          <span><i class="swatch-bar base" aria-hidden="true"></i>Base policy</span>
+          <span><i class="swatch-bar spc" aria-hidden="true"></i>RL with SPC</span>
+        </div>
+        <picture class="paired-plot">
+          <source media="(max-width: 55rem)" srcset="./static/images/figures/velocity-and-pathlength-mobile.png" width="1450" height="2368">
+          <img src="./static/images/figures/velocity-and-pathlength.png" width="2985" height="1134" loading="lazy" alt="Mean joint speed rises from 0.086 to 0.127 rad/s for dishes and from 0.076 to 0.100 for cards. End-effector path length falls from 3.66 to 2.78 m and from 3.14 to 2.29 m, respectively.">
+        </picture>
+        <figcaption class="caption-centered"><strong>Joint speed and path length.</strong> On successful dish and card episodes, the finetuned policies move their joints faster and take shorter paths.</figcaption>
+      </figure>
+    </section>
+  </section>
+
+  <section class="content-section" id="flow-native" aria-labelledby="flow-heading">
+    <h2 class="section-title" id="flow-heading">Flow-native RL</h2>
+    <details class="flow-disclosure" id="flow-baselines" open>
+      <summary><h3 class="subsection-title">Flow-native RL is better than baselines; in both quantitative metrics and qualitative behavior</h3></summary>
+    <div class="flow-simulation">
+      <figure class="paper-figure">
+        <img src="./static/images/figures/flow-curves.png" width="1800" height="445" loading="lazy" alt="Mean discounted return versus environment steps for flow-native, steering-based, additive residual, and edit-based residual RL on Throw bottles, Load dishes, and Handoff.">
+      </figure>
+      <p class="body-copy">We compare flow-native RL finetuning with LoRA (<a class="cite-link" href="#ref-hu2022">Hu et al., 2022</a>) against three representative frozen-base baselines: additive residuals (<a class="cite-link" href="#ref-ankile2025">Ankile et al., 2025</a>), edit-based residuals (<a class="cite-link" href="#ref-xu2026">Xu et al., 2026</a>), and noise-space steering (<a class="cite-link" href="#ref-wagenmaker2025">Wagenmaker et al., 2025</a>). Across all three simulation tasks, optimizing the generative policy directly outperforms these baselines in both sample efficiency and final performance by leveraging the full expressiveness of the base policy.</p>
+    </div>
+    <div class="flow-hardware">
+      <figure class="paper-figure">
+        <img src="./static/images/figures/hardware-jerk.png" width="800" height="488" loading="lazy" alt="Bottle-clearing overall RMS command jerk in radians per second cubed: base 195.2, TD3 residual 1,383.2, flow-native 210.7.">
+      </figure>
+      <p class="body-copy">Residual methods also produce noticeably jerkier trajectories on physical hardware at similar task performance—TD3 residual incurs 6.6&times; higher overall RMS command jerk than flow-native finetuning on <em>Clean up empty bottles from a table into a bin</em>. Because residual heads explore via independent Gaussian perturbations on top of base actions, they inject non-smooth actions into the collected data and learned policy, whereas iterative denoising in flow-native finetuning acts as a strong temporal inductive bias that naturally preserves smooth trajectories.</p>
+    </div>
+    </details>
+    <details class="flow-disclosure" id="sim2real">
+      <summary><h3 class="subsection-title" id="sim2real-heading">Sim2real using flow-native RL</h3></summary>
+      <p class="body-copy">When a task can be simulated in high fidelity, we can also use our framework for zero-shot sim2real transfer. Here, a multi-fingered robot uses a first-person camera and touch sensing to pick up an AirPod. The base flow policy<sup><a href="#ref-malik-hand" aria-label="Reference 10">10</a></sup> is trained to mimic human hand-object trajectories but struggles to pick up tiny objects. We post-train the policy with RL in the Newton simulator<sup><a href="#ref-newton" aria-label="Reference 11">11</a></sup> and find that it transfers zero-shot to the real robot.</p>
+      <figure class="paper-figure">
+        <div class="media-player" data-research-player>
+          <div class="player-picture">
+            <video controls playsinline preload="metadata" width="2492" height="700" src="https://spc-real-world-rl.vercel.app/static/videos/dex_airpods_bc_vs_rl_10picks_2x.mp4" aria-label="AirPod pickup on hardware: base policy versus the policy post-trained in simulation"></video>
+          </div>
+        </div>
+      </figure>
+    </details>
+  </section>
+
+  <section class="content-section" id="training-timelapse" aria-labelledby="timelapse-heading">
+    <h2 class="section-title" id="timelapse-heading">Training timelapse</h2>
+    <p class="body-copy">We present 1 hour long training timelapses of RL with SPC, showcasing gradual improvement over time.</p>
+    <div class="timelapse-grid">
+      <figure class="film-figure">
+        <div class="media-player" data-research-player="silent">
+          <div class="player-picture">
+            <video controls playsinline muted preload="metadata" width="1080" height="1216" src="https://spc-real-world-rl.vercel.app/static/videos/training-timelapse/bottles.mp4" aria-label="Bottle cleanup training timelapse"></video>
+          </div>
+        </div>
+        <figcaption><strong>Clean up empty bottles from a table into a bin</strong></figcaption>
+      </figure>
+      <figure class="film-figure">
+        <div class="media-player" data-research-player="silent">
+          <div class="player-picture">
+            <video controls playsinline muted preload="metadata" width="1080" height="1216" src="https://spc-real-world-rl.vercel.app/static/videos/training-timelapse/dishrack.mp4" aria-label="Dishrack loading training timelapse"></video>
+          </div>
+        </div>
+        <figcaption><strong>Load dishes into a dishrack</strong></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="content-section" id="references" aria-labelledby="references-heading">
+    <h2 class="section-title" id="references-heading">References</h2>
+    <ol class="reference-list">
+      <li id="ref-ankile2025">Lars Ankile, Zhenyu Jiang, Rocky Duan, Guanya Shi, Pieter Abbeel, and Anusha Nagabandi. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2509.19301">Residual Off-Policy RL for Finetuning Behavior Cloning Policies</a>. <em>arXiv preprint arXiv:2509.19301</em>, 2025.</li>
+      <li id="ref-hu2022">Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2106.09685">LoRA: Low-Rank Adaptation of Large Language Models</a>. <em>International Conference on Learning Representations</em>, 2022.</li>
+      <li id="ref-kim2026">Donghu Kim, Youngdo Lee, Minho Park, Kinam Kim, I Made Aswin Nahendra, Takuma Seno, Sehee Min, Daniel Palenicek, Florian Vogt, Danica Kragic, Jan Peters, Jaegul Choo, and Hojoon Lee. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2604.04539">FlashSAC: Fast and Stable Off-Policy Reinforcement Learning for High-Dimensional Robot Control</a>. <em>arXiv preprint arXiv:2604.04539</em>, 2026.</li>
+      <li id="ref-pinto2018">Lerrel Pinto, Marcin Andrychowicz, Peter Welinder, Wojciech Zaremba, and Pieter Abbeel. <a target="_blank" rel="noopener noreferrer" href="https://roboticsproceedings.org/rss14/p08.html">Asymmetric Actor Critic for Image-Based Robot Learning</a>. <em>Robotics: Science and Systems</em>, 2018.</li>
+      <li id="ref-seo2025">Younggyo Seo, Carmelo Sferrazza, Haoran Geng, Michal Nauman, Zhao-Heng Yin, and Pieter Abbeel. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2505.22642">FastTD3: Simple, fast, and capable reinforcement learning for humanoid control</a>. <em>arXiv preprint arXiv:2505.22642</em>, 2025.</li>
+      <li id="ref-sutton1998">Richard S. Sutton and Andrew G. Barto. <a target="_blank" rel="noopener noreferrer" href="https://mitpress.mit.edu/9780262193986/reinforcement-learning/">Reinforcement learning: An introduction</a>. <em>MIT Press</em>, 1998.</li>
+      <li id="ref-vanhasselt2018">Hado van Hasselt, Yotam Doron, Florian Strub, Matteo Hessel, Nicolas Sonnerat, and Joseph Modayil. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/1812.02648">Deep reinforcement learning and the deadly triad</a>. <em>arXiv preprint arXiv:1812.02648</em>, 2018.</li>
+      <li id="ref-wagenmaker2025">Andrew Wagenmaker, Yunchu Zhang, Mitsuhiko Nakamoto, Seohong Park, Waleed Yagoub, Anusha Nagabandi, Abhishek Gupta, and Sergey Levine. <a target="_blank" rel="noopener noreferrer" href="https://proceedings.mlr.press/v305/wagenmaker25a.html">Steering Your Diffusion Policy with Latent Space Reinforcement Learning</a>. <em>Conference on Robot Learning</em>, 2025.</li>
+      <li id="ref-xu2026">Charles Xu, Jost Tobias Springenberg, Michael Equi, Ali Amin, Adnan Esmail, Sergey Levine, and Liyiming Ke. <a target="_blank" rel="noopener noreferrer" href="https://arxiv.org/abs/2604.23073">RL Token: Bootstrapping Online RL with Vision-Language-Action Models</a>. <em>arXiv preprint arXiv:2604.23073</em>, 2026.</li>
+      <li id="ref-malik-hand"><a href="https://x.com/JitendraMalikCV/status/2119244528058249324" target="_blank" rel="noopener noreferrer">x.com/JitendraMalikCV/status/2119244528058249324</a></li>
+      <li id="ref-newton">Newton. <a href="https://newton-physics.github.io/newton/" target="_blank" rel="noopener noreferrer">Newton physics simulator documentation</a>.</li>
+    </ol>
+  </section>
+
+</main>
+<footer class="page-footer" id="acknowledgements"><span>SPC &middot; RL with Semi-Privileged Critics</span><a href="#main">Back to top &uarr;</a></footer>
+
+<template id="video-player-controls">
+  <div class="player-controls" role="group" aria-label="Video playback" hidden>
+    <button type="button" class="player-play" aria-label="Play teaser" title="Play teaser">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="when-paused" d="M8 4.5 19 12 8 19.5Z" fill="currentColor" stroke="none"/><path class="when-playing" d="M9 5v14m6-14v14" stroke-width="3.5"/></svg>
+    </button>
+    <span class="player-time">0:00</span>
+    <input class="player-seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Seek through video" disabled>
+    <button type="button" class="player-sound" aria-label="Mute" title="Mute">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="when-audible" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="when-muted" d="m16 9 5 6m0-6-5 6"/></svg>
+    </button>
+    <input class="player-volume" type="range" min="0" max="1" step=".05" value="1" aria-label="Volume">
+    <select class="player-speed" aria-label="Teaser playback speed" title="Playback speed">
+      <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+    </select>
+    <button type="button" class="player-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="when-inline" d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><path class="when-fullscreen" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg>
+    </button>
+  </div>
+  <p class="player-error" role="status" hidden>Playback is unavailable here. <a>Open the video directly</a>.</p>
+</template>
+<script src="./static/js/video-player.js"></script>
+<script src="./static/js/gallery.js"></script>
+<script src="./static/js/learned-behavior.js"></script>
+<script src="./static/js/section-nav.js"></script>
+</body>
+</html>
